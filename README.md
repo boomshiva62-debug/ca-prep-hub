@@ -7,6 +7,8 @@ A student-first planner for CA Foundation and CA Intermediate preparation.
 - Study profile (exam date, daily hours, weakest subject)
 - Generate a starter 30-day study timetable
 - Add, view and delete coaching, self-study and mock tests
+- Record test scores, weak chapters and post-test reflections
+- View average test performance and revision priorities
 - Import/export test schedules as CSV
 - Mark study tasks complete
 - Progress dashboard
@@ -51,6 +53,6 @@ Dates must use `YYYY-MM-DD`. Subject names must match the selected course. Impor
 - Better scheduling constraints and weekly rest days
 - Test-preparation buffers and post-test analysis
 - CSV parser that supports quoted commas and Excel templates
-- Record test marks and analyse weak chapters
+- Trend charts and subject-wise performance analysis
 - PDF timetable export, reminders and optional cloud sync
 - Automated tests for scheduling and import logic
