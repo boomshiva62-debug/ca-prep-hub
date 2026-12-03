@@ -4,6 +4,8 @@ A student-first planner for CA Foundation and CA Intermediate preparation.
 
 ## Current MVP features
 - Course-specific subject selection
+- Chapter-wise syllabus tracker with per-subject completion percentages
+- Add, complete and remove custom chapters/topics
 - Study profile (exam date, daily hours, weakest subject)
 - Generate a rolling study timetable up to 30 days ahead
 - Schedule weekly revision and progress-review sessions
