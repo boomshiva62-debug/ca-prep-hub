@@ -20,12 +20,43 @@ function App(){
  const upcoming=[...data.tests].filter(t=>t.date>=todayISO()).sort((a,b)=>a.date.localeCompare(b.date));
  const done=data.tasks.filter(t=>t.done).length,pct=data.tasks.length?Math.round(done/data.tasks.length*100):0;
  function generate(){
-  const days=Math.max(7,Math.min(120,Math.ceil((new Date((data.examDate||addDays(todayISO(),60))+'T12:00:00')-new Date(todayISO()+'T12:00:00'))/86400000)));
-  const tasks=[];
-  for(let i=0;i<Math.min(days,30);i++){const date=addDays(todayISO(),i),test=data.tests.find(t=>t.date===date);
-   if(test){tasks.push({id:crypto.randomUUID(),date,subject:test.subject,title:`Test: ${test.title}`,duration:Math.min(2,data.dailyHours),kind:'Test preparation',done:false});continue}
-   const order=[data.weakSubject,...subjects.filter(s=>s!==data.weakSubject)],count=Math.max(2,Math.min(4,Math.floor(data.dailyHours/2)));
-   for(let j=0;j<count;j++)tasks.push({id:crypto.randomUUID(),date,subject:order[(i+j)%order.length],title:['Concept learning','Question practice','Revision','MCQ practice'][j],duration:Math.max(1,Math.floor(data.dailyHours/count)),kind:'Study',done:false});
+  const target=data.examDate||addDays(todayISO(),60);
+  const days=Math.max(7,Math.min(120,Math.ceil((new Date(target+'T12:00:00')-new Date(todayISO()+'T12:00:00'))/86400000)));
+  const planDays=Math.min(days,30),tasks=[];
+  const sessionTitles=['Concept learning','Question practice','Revision','MCQ practice'];
+  const makeSessions=(date,subject,titleList,hours,kind)=>{
+   const count=Math.min(titleList.length,Math.max(1,Math.ceil(hours/3)));
+   const base=Math.floor(hours/count),extra=hours%count;
+   for(let j=0;j<count;j++)tasks.push({id:crypto.randomUUID(),date,subject,title:titleList[j],duration:base+(j<extra?1:0),kind,done:false});
+  };
+  for(let i=0;i<planDays;i++){
+   const date=addDays(todayISO(),i),dayTests=data.tests.filter(t=>t.date===date);
+   const tomorrow=addDays(date,1),tomorrowTests=data.tests.filter(t=>t.date===tomorrow);
+   const dayOfWeek=new Date(date+'T12:00:00').getDay();
+   if(dayTests.length){
+    dayTests.forEach(test=>tasks.push({id:crypto.randomUUID(),date,subject:test.subject,title:'Test: '+test.title,duration:Math.min(3,Math.max(1,Math.round(data.dailyHours/dayTests.length))),kind:'Scheduled test',done:false}));
+    tasks.push({id:crypto.randomUUID(),date,subject:dayTests[0].subject,title:'Quick post-test notes',duration:1,kind:'Test reflection',done:false});
+    continue;
+   }
+   if(tomorrowTests.length){
+    const test=tomorrowTests[0];
+    tasks.push({id:crypto.randomUUID(),date,subject:test.subject,title:'Prepare for tomorrow: '+test.title,duration:Math.min(2,Math.max(1,Math.ceil(data.dailyHours/3))),kind:'Test preparation buffer',done:false});
+    const remaining=Math.max(1,data.dailyHours-Math.min(2,Math.max(1,Math.ceil(data.dailyHours/3))));
+    makeSessions(date,data.weakSubject,['Revise key concepts','Solve selected questions','Review formulas and notes'],remaining,'Study');
+    continue;
+   }
+   if(dayOfWeek===0){
+    makeSessions(date,data.weakSubject,['Weekly revision: revisit difficult topics','Weekly review: check progress and plan the next week'],data.dailyHours,'Weekly revision');
+    continue;
+   }
+   const order=[data.weakSubject,...subjects.filter(s=>s!==data.weakSubject)];
+   const count=Math.min(4,Math.max(2,Math.ceil(data.dailyHours/3)));
+   const base=Math.floor(data.dailyHours/count),extra=data.dailyHours%count;
+   for(let j=0;j<count;j++){
+    const title=sessionTitles[j];
+    const subject=order[(i+j)%order.length];
+    tasks.push({id:crypto.randomUUID(),date,subject,title,duration:base+(j<extra?1:0),kind:'Study',done:false});
+   }
   }
   update({tasks,generated:true});setTab('My Timetable');
  }
@@ -61,7 +92,7 @@ function App(){
      <section className="panel"><div className="panel-head"><div><h2>Today's focus</h2><p>{dateLabel(todayISO())} · Your planned sessions</p></div><button className="text-btn" onClick={()=>setTab('My Timetable')}>Open timetable →</button></div>
       {todayTasks.length?todayTasks.map(t=><Task key={t.id} task={t} toggle={toggleTask}/>):<Empty text="Your day is open. Generate a timetable to see your study sessions here."/>}
      </section></>}
-    {tab==='My Timetable'&&<><PageTitle title="My timetable" desc="Your daily study plan, generated around your available hours and test dates." action={<button className="primary" onClick={generate}><Sparkles size={16}/> Regenerate plan</button>}/>{!data.generated?<Empty text="Your timetable hasn't been generated yet. Set up your profile on Overview and generate your plan."/>:<>{[...new Set(data.tasks.map(t=>t.date))].slice(0,14).map(day=><section className="panel day-panel" key={day}><div className="day-heading"><div><b>{new Date(day+'T12:00:00').toLocaleDateString('en-IN',{weekday:'long'})}</b><small>{dateLabel(day)}</small></div><span>{data.tasks.filter(t=>t.date===day&&t.done).length}/{data.tasks.filter(t=>t.date===day).length} done</span></div>{data.tasks.filter(t=>t.date===day).map(t=><Task key={t.id} task={t} toggle={toggleTask}/>)}</section>)}</>}</>}
+    {tab==='My Timetable'&&<><PageTitle title="My timetable" desc="Your daily study plan, generated around your available hours and test dates." action={<button className="primary" onClick={generate}><Sparkles size={16}/> Regenerate plan</button>}/>{!data.generated?<Empty text="Your timetable hasn't been generated yet. Set up your profile on Overview and generate your plan."/>:<>{[...new Set(data.tasks.map(t=>t.date))].slice(0,30).map(day=><section className="panel day-panel" key={day}><div className="day-heading"><div><b>{new Date(day+'T12:00:00').toLocaleDateString('en-IN',{weekday:'long'})}</b><small>{dateLabel(day)}</small></div><span>{data.tasks.filter(t=>t.date===day&&t.done).length}/{data.tasks.filter(t=>t.date===day).length} done</span></div>{data.tasks.filter(t=>t.date===day).map(t=><Task key={t.id} task={t} toggle={toggleTask}/>)}</section>)}</>}</>}
     {tab==='Test Schedule'&&<><PageTitle title="Test schedule" desc="Bring coaching tests, self-assessments and mock exams into one calendar." action={<button className="primary" onClick={()=>setShowForm(true)}><Plus size={17}/> Add test</button>}/>
       <div className="import-bar"><div><b>Import a test series</b><small>Upload a CSV with title, subject, date, time, type, chapters, marks columns.</small></div><label className="secondary upload"><Upload size={16}/> Import CSV<input type="file" accept=".csv,text/csv" onChange={importCSV} hidden/></label><button className="secondary" onClick={exportCSV}><Download size={16}/> Export</button></div>
       <section className="panel"><div className="panel-head"><div><h2>All tests</h2><p>{data.tests.length} test(s) in your schedule</p></div></div>{[...data.tests].sort((a,b)=>a.date.localeCompare(b.date)).map(t=><div className="test-row" key={t.id}><div className="date-box"><b>{new Date(t.date+'T12:00:00').getDate()}</b><small>{new Date(t.date+'T12:00:00').toLocaleDateString('en-IN',{month:'short'})}</small></div><div className="grow"><b>{t.title}</b><small>{t.subject} · {t.type} · {t.time}</small>{t.chapters&&<small>Coverage: {t.chapters}</small>}</div>{t.score!==undefined&&t.score!==null?<span className="score-chip">{t.score}/{t.marks}</span>:<button className="secondary result-btn" onClick={()=>{setResultTestId(t.id);setResultForm({score:'',weakChapters:t.chapters||'',notes:''})}}>Record result</button>}<button className="icon-btn danger" title="Delete test" onClick={()=>deleteTest(t.id)}><Trash2 size={17}/></button></div>)}{!data.tests.length&&<Empty text="No tests yet. Add one manually or import your coaching institute's CSV schedule."/>}</section>
