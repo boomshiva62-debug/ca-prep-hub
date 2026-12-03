@@ -70,17 +70,17 @@ function App(){
  function deleteChapter(subject,id){const chapters=data.syllabus?.[subject]||[];update({syllabus:{...(data.syllabus||{}),[subject]:chapters.filter(ch=>ch.id!==id)}})}
  function importCSV(e){const file=e.target.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{const lines=String(reader.result).split(/\r?\n/).filter(Boolean);const rows=lines.slice(1).map(line=>{const [title,subject,date,time,type,chapters,marks]=line.split(',').map(x=>x.trim());return{id:crypto.randomUUID(),title,subject,date,time:time||'10:00',type:type||'Coaching test',chapters:chapters||'',marks:Number(marks)||100}}).filter(t=>t.title&&t.date&&subjects.includes(t.subject));update({tests:[...data.tests,...rows]});e.target.value='';alert(`Imported ${rows.length} test(s). Check dates and subjects.`)};reader.readAsText(file)}
  function parseScheduleImageText(text){
-  const rows=String(text||'').split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean),found=[];
+  const rows=String(text||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean),found=[];
   for(const line of rows){
-   const match=line.match(/(\\d{1,2}[\\/-]\\d{1,2}(?:[\\/-]\\d{2,4})?|\\d{4}-\\d{2}-\\d{2})/);
+   const match=line.match(/(\d{1,2}[\/-]\d{1,2}(?:[\/-]\d{2,4})?|\d{4}-\d{2}-\d{2})/);
    if(!match)continue;
    let date='';
-   if(/^\\d{4}-/.test(match[0]))date=match[0];
-   else{const parts=match[0].split(/[\\/-]/),day=Number(parts[0]),month=Number(parts[1]),year=parts[2]?Number(parts[2].length===2?'20'+parts[2]:parts[2]):new Date().getFullYear();if(day<1||day>31||month<1||month>12)continue;date=year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0')}
+   if(/^\d{4}-/.test(match[0]))date=match[0];
+   else{const parts=match[0].split(/[\/-]/),day=Number(parts[0]),month=Number(parts[1]),year=parts[2]?Number(parts[2].length===2?'20'+parts[2]:parts[2]):new Date().getFullYear();if(day<1||day>31||month<1||month>12)continue;date=year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0')}
    const subject=subjects.find(x=>line.toLowerCase().includes(x.toLowerCase()))||subjects[0];
-   const timeMatch=line.match(/\\b(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)\\b/i);
+   const timeMatch=line.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i);
    let time='10:00';if(timeMatch){let h=Number(timeMatch[1]),m=timeMatch[2]||'00';if(timeMatch[3].toLowerCase()==='pm'&&h<12)h+=12;if(timeMatch[3].toLowerCase()==='am'&&h===12)h=0;time=String(h).padStart(2,'0')+':'+m}
-   const title=line.replace(match[0],'').replace(timeMatch?.[0]||'','').replace(new RegExp(subject.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\\\ function exportCSV(){'),'i'),'').replace(/[|,;–—-]+/g,' ').replace(/\\s+/g,' ').trim()||subject+' test';
+   let title=line.replace(match[0],'').replace(timeMatch?.[0]||'','').replace(subject,'').replace(/[|,;–—-]+/g,' ').replace(/\s+/g,' ').trim()||subject+' test';
    found.push({id:crypto.randomUUID(),title,subject,date,time,type:'Coaching test',chapters:'',marks:100});
   }
   return found;
