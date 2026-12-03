@@ -10,7 +10,7 @@ const initial = {course:'Foundation', examDate:'', dailyHours:6, weakSubject:'Ac
 function readState(){try{const saved=JSON.parse(localStorage.getItem('caph-state')||'{}');return {...initial,...saved,dailyHours:Math.max(6,Number(saved.dailyHours)||6)}}catch{return initial}}
 function addDays(date,n){const d=new Date(date+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)}
 function App(){
- const [data,setData]=useState(readState),[tab,setTab]=useState('Overview'),[showForm,setShowForm]=useState(false),[mobile,setMobile]=useState(false);
+ const [data,setData]=useState(readState),[tab,setTab]=useState('Overview'),[showForm,setShowForm]=useState(false),[mobile,setMobile]=useState(false),[globalSearch,setGlobalSearch]=useState('');
  const [form,setForm]=useState({title:'',subject:'Accounting',date:addDays(todayISO(),3),time:'10:00',type:'Coaching test',chapters:'',marks:100});
  const [imageImport,setImageImport]=useState({status:'',tests:[],text:''});
  const [resultTestId,setResultTestId]=useState(null),[resultForm,setResultForm]=useState({score:'',weakChapters:'',notes:''});
@@ -96,12 +96,12 @@ function App(){
  const todayTasks=data.tasks.filter(t=>t.date===todayISO());
  return <div className="app">
   <aside className={`sidebar ${mobile?'open':''}`}><div className="brand"><div className="brand-icon"><GraduationCap size={22}/></div><div><b>CA Prep Hub</b><small>CA EDGE · STUDY SMARTER</small></div><button className="mobile-close" onClick={()=>setMobile(false)}><X/></button></div>
-   <div className="side-label">WORKSPACE</div>{nav.map(([name,Icon])=><button key={name} className={`nav-item ${tab===name?'active':''}`} onClick={()=>{setTab(name);setMobile(false)}}><Icon size={18}/>{name}</button>)}
+   <div className="side-label">YOUR STUDY SPACE</div>{nav.map(([name,Icon])=><button key={name} className={`nav-item ${tab===name?'active':''}`} onClick={()=>{setTab(name);setMobile(false)}}><Icon size={18}/>{name}</button>)}
    <div className="side-bottom"><div className="mini-avatar">CA</div><div><b>My study space</b><small>Saved on this device</small></div></div>
   </aside>
-  <main className="main"><header><button className="menu-btn" onClick={()=>setMobile(true)}><Menu/></button><div className="crumb">CA Prep Hub <span>/</span> {tab}</div><div className="header-right"><span className="local-pill"><span/> Saved locally</span></div></header>
+  <main className="main"><header><button className="menu-btn" onClick={()=>setMobile(true)}><Menu/></button><div className="crumb">CA Prep Hub <span>/</span> {tab}</div><div className="global-search"><span>⌕</span><input value={globalSearch} onChange={e=>setGlobalSearch(e.target.value)} placeholder="Search timetable, tests, chapters…" onKeyDown={e=>{if(e.key==='Enter'){const q=globalSearch.toLowerCase();const target=nav.find(([name])=>name.toLowerCase().includes(q));if(target)setTab(target[0]);else if(q.includes('test'))setTab('Test Schedule');else if(q.includes('chapter')||q.includes('syllabus'))setTab('Syllabus Tracker')}}}/><kbd>⌘ K</kbd></div><div className="header-right"><span className="local-pill"><span/> Saved locally</span></div></header>
    <div className="content">
-    {tab==='Overview'&&<><div className="welcome"><div><div className="eyebrow"><Sparkles size={14}/> YOUR PERSONAL STUDY COMPANION</div><h1>Prepare smarter. Recover faster. Score better.</h1><p>Your CA Edge plan turns test mistakes, law-writing practice and unfinished chapters into a daily action plan.</p></div><div className="welcome-art"><GraduationCap size={66}/></div></div>
+    {tab==='Overview'&&<><div className="welcome"><div><div className="eyebrow"><Sparkles size={14}/> CA PREP HUB · YOUR PERSONAL STUDY SPACE</div><h1>Prepare smarter. Recover faster. Score better.</h1><p>Your CA Edge plan turns test mistakes, law-writing practice and unfinished chapters into a daily action plan.</p></div><div className="welcome-art"><GraduationCap size={66}/></div></div>
      <div className="stats"><Stat icon={CalendarDays} label="Planned study tasks" value={data.tasks.length}/><Stat icon={CheckCircle2} label="Tasks completed" value={done}/><Stat icon={ClipboardList} label="Upcoming tests" value={upcoming.length}/><Stat icon={ChartNoAxesCombined} label="Overall progress" value={`${pct}%`}/></div>
      <div className="two-col"><section className="panel"><div className="panel-head"><div><h2>Quick setup</h2><p>Personalise your study plan.</p></div><span className="step-tag">PROFILE</span></div>
       <div className="form-grid"><Field label="Course"><select value={data.course} onChange={e=>update({course:e.target.value,weakSubject:SUBJECTS[e.target.value][0],tasks:[],generated:false})}><option>Foundation</option><option>Intermediate</option></select></Field>
