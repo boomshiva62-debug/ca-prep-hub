@@ -24,39 +24,35 @@ function App(){
   const target=data.examDate||addDays(todayISO(),60);
   const days=Math.max(1,Math.min(120,Math.ceil((new Date(target+'T12:00:00')-new Date(todayISO()+'T12:00:00'))/86400000)));
   const planDays=Math.min(days,30),tasks=[];
-  const sessionTitles=['Concept learning','Question practice','Revision','MCQ practice'];
-  const makeSessions=(date,subject,titleList,hours,kind)=>{
-   const count=Math.min(titleList.length,Math.max(1,Math.ceil(hours/3)));
-   const base=Math.floor(hours/count),extra=hours%count;
-   for(let j=0;j<count;j++)tasks.push({id:crypto.randomUUID(),date,subject,title:titleList[j],duration:base+(j<extra?1:0),kind,done:false});
-  };
+  const addSession=(date,subject,title,duration,kind)=>tasks.push({id:crypto.randomUUID(),date,subject,title,duration,kind,done:false});
   for(let i=0;i<planDays;i++){
-   const date=addDays(todayISO(),i),dayTests=data.tests.filter(t=>t.date===date);
-   const tomorrow=addDays(date,1),tomorrowTests=data.tests.filter(t=>t.date===tomorrow);
-   const dayOfWeek=new Date(date+'T12:00:00').getDay();
+   const date=addDays(todayISO(),i);
+   const dayTests=data.tests.filter(t=>t.date===date);
+   const recentTest=data.tests.filter(t=>t.date<date).sort((a,b)=>b.date.localeCompare(a.date))[0];
+   const nextTest=data.tests.filter(t=>t.date>=date&&t.date<=addDays(date,7)).sort((a,b)=>a.date.localeCompare(b.date))[0];
+   let remaining=data.dailyHours;
    if(dayTests.length){
-    dayTests.forEach(test=>tasks.push({id:crypto.randomUUID(),date,subject:test.subject,title:'Test: '+test.title,duration:Math.min(3,Math.max(1,Math.round(data.dailyHours/dayTests.length))),kind:'Scheduled test',done:false}));
-    tasks.push({id:crypto.randomUUID(),date,subject:dayTests[0].subject,title:'Quick post-test notes',duration:1,kind:'Test reflection',done:false});
-    continue;
+    dayTests.forEach(test=>{const hours=Math.min(3,Math.max(1,Math.floor(data.dailyHours/dayTests.length)));addSession(date,test.subject,'Test: '+test.title,hours,'Scheduled test');remaining-=hours});
+    if(remaining>0){addSession(date,dayTests[0].subject,'Review today’s test and note mistakes',1,'Recent test review');remaining-=1}
+   }else{
+    if(recentTest&&remaining>3){
+     const detail=recentTest.weakChapters||recentTest.chapters||'mistakes, concepts and questions';
+     addSession(date,recentTest.subject,'Recent test: review '+recentTest.title+' — '+detail,1,'Recent test');
+     remaining-=1;
+    }
+    if(nextTest&&nextTest.date!==date&&remaining>2){
+     addSession(date,nextTest.subject,'Upcoming test: focused preparation for '+nextTest.title,1,'Upcoming test');
+     remaining-=1;
+    }
    }
-   if(tomorrowTests.length){
-    const test=tomorrowTests[0];
-    tasks.push({id:crypto.randomUUID(),date,subject:test.subject,title:'Prepare for tomorrow: '+test.title,duration:Math.min(2,Math.max(1,Math.ceil(data.dailyHours/3))),kind:'Test preparation buffer',done:false});
-    const remaining=Math.max(1,data.dailyHours-Math.min(2,Math.max(1,Math.ceil(data.dailyHours/3))));
-    makeSessions(date,data.weakSubject,['Revise key concepts','Solve selected questions','Review formulas and notes'],remaining,'Study');
-    continue;
+   if(remaining>1){
+    addSession(date,data.weakSubject,'Backlog: clear unfinished chapters and pending questions',1,'Backlog');
+    remaining-=1;
    }
-   if(dayOfWeek===0){
-    makeSessions(date,data.weakSubject,['Weekly revision: revisit difficult topics','Weekly review: check progress and plan the next week'],data.dailyHours,'Weekly revision');
-    continue;
-   }
-   const order=[data.weakSubject,...subjects.filter(s=>s!==data.weakSubject)];
-   const count=Math.min(4,Math.max(2,Math.ceil(data.dailyHours/3)));
-   const base=Math.floor(data.dailyHours/count),extra=data.dailyHours%count;
-   for(let j=0;j<count;j++){
-    const title=sessionTitles[j];
-    const subject=order[(i+j)%order.length];
-    tasks.push({id:crypto.randomUUID(),date,subject,title,duration:base+(j<extra?1:0),kind:'Study',done:false});
+   if(remaining>0){
+    const weakTopics=(data.syllabus?.[data.weakSubject]||[]).filter(ch=>!ch.done);
+    const focus=weakTopics.length?weakTopics[i%weakTopics.length].title:'concepts, question practice and revision';
+    addSession(date,data.weakSubject,'Weak subject: '+focus,remaining,'Weak subject');
    }
   }
   update({tasks,generated:true});setTab('My Timetable');
