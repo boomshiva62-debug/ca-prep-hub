@@ -7,9 +7,10 @@ A student-first planner for CA Foundation and CA Intermediate preparation.
 - Chapter-wise syllabus tracker with per-subject completion percentages
 - Add, complete and remove custom chapters/topics
 - Study profile (exam date, daily hours, weakest subject)
-- Generate a rolling study timetable up to 30 days ahead
-- Schedule weekly revision and progress-review sessions
-- Add preparation buffers before scheduled tests
+- Generate a rolling 30-day CA Edge timetable with a 6-hour daily minimum
+- Protect 3 hours for recent-test analysis, 1 hour for upcoming-test preparation, and 1 hour for law writing practice
+- Allocate remaining time adaptively between unfinished backlog and the weakest subject
+- Carry unfinished sessions forward as backlog during plan regeneration
 - Add, view and delete coaching, self-study and mock tests
 - Record test scores, weak chapters and post-test reflections
 - View average test performance and revision priorities
@@ -48,7 +49,7 @@ Dates must use `YYYY-MM-DD`. Subject names must match the selected course. Impor
 
 ## Important notes
 - This is an early MVP, not an official ICAI product.
-- The timetable generator is a simple starter heuristic. It should be validated and improved with student feedback before relying on it for exam planning.
+- The CA Edge timetable uses transparent rules rather than AI: fixed test-review and law-writing blocks, a minimum six-hour day, and adaptive backlog/weak-subject allocation. Students should review and adjust the generated plan to fit coaching, health and personal commitments.
 - Data is stored only in the current browser. Clearing browser storage will remove it. No account sync or cloud backup is included yet.
 - Keep syllabus and subject structures updated against the applicable ICAI scheme and exam attempt.
 - Only add material you own or are permitted to redistribute. Prefer links to official ICAI resources for copyrighted content.
