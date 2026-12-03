@@ -7,7 +7,7 @@ const SUBJECTS = {
 };
 const todayISO = () => new Date().toISOString().slice(0,10);
 const initial = {course:'Foundation', examDate:'', dailyHours:6, weakSubject:'Accounting', tests:[], tasks:[], syllabus:{}, generated:false};
-function readState(){try{return {...initial,...JSON.parse(localStorage.getItem('caph-state')||'{}')}}catch{return initial}}
+function readState(){try{const saved=JSON.parse(localStorage.getItem('caph-state')||'{}');return {...initial,...saved,dailyHours:Math.max(6,Number(saved.dailyHours)||6)}}catch{return initial}}
 function addDays(date,n){const d=new Date(date+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)}
 function App(){
  const [data,setData]=useState(readState),[tab,setTab]=useState('Overview'),[showForm,setShowForm]=useState(false),[mobile,setMobile]=useState(false);
@@ -23,39 +23,35 @@ function App(){
  function generate(){
   const target=data.examDate||addDays(todayISO(),60);
   const days=Math.max(1,Math.min(120,Math.ceil((new Date(target+'T12:00:00')-new Date(todayISO()+'T12:00:00'))/86400000)));
-  const planDays=Math.min(days,30),tasks=[];
-  const addSession=(date,subject,title,duration,kind)=>tasks.push({id:crypto.randomUUID(),date,subject,title,duration,kind,done:false});
+  const planDays=Math.min(days,30),tasks=[],today=todayISO(),hours=Math.max(6,Number(data.dailyHours)||6);
+  const backlog=data.tasks.filter(t=>t.date<today&&!t.done);
+  const addSession=(date,subject,title,duration,kind,extra={})=>tasks.push({id:crypto.randomUUID(),date,subject,title,duration,kind,done:false,...extra});
+  const lawSubject=data.course==='Foundation'?'Business Laws':'Corporate and Other Laws';
   for(let i=0;i<planDays;i++){
-   const date=addDays(todayISO(),i);
-   const dayTests=data.tests.filter(t=>t.date===date);
-   const recentTest=data.tests.filter(t=>t.date<date).sort((a,b)=>b.date.localeCompare(a.date))[0];
-   const nextTest=data.tests.filter(t=>t.date>=date&&t.date<=addDays(date,7)).sort((a,b)=>a.date.localeCompare(b.date))[0];
-   let remaining=data.dailyHours;
-   if(dayTests.length){
-    dayTests.forEach(test=>{const hours=Math.min(3,Math.max(1,Math.floor(data.dailyHours/dayTests.length)));addSession(date,test.subject,'Test: '+test.title,hours,'Scheduled test');remaining-=hours});
-    if(remaining>0){addSession(date,dayTests[0].subject,'Review today’s test and note mistakes',1,'Recent test review');remaining-=1}
-   }else{
-    if(recentTest&&remaining>3){
-     const detail=recentTest.weakChapters||recentTest.chapters||'mistakes, concepts and questions';
-     addSession(date,recentTest.subject,'Recent test: review '+recentTest.title+' — '+detail,1,'Recent test');
-     remaining-=1;
-    }
-    if(nextTest&&nextTest.date!==date&&remaining>2){
-     addSession(date,nextTest.subject,'Upcoming test: focused preparation for '+nextTest.title,1,'Upcoming test');
-     remaining-=1;
-    }
+   const date=addDays(today,i);
+   const testsToday=data.tests.filter(t=>t.date===date);
+   const previous=data.tests.filter(t=>t.date<date).sort((a,b)=>b.date.localeCompare(a.date))[0];
+   const next=data.tests.filter(t=>t.date>date).sort((a,b)=>a.date.localeCompare(b.date))[0];
+   const recentTitle=testsToday[0]?('Test-day execution and review: '+testsToday[0].title):previous?('Analyse '+previous.title+(previous.weakChapters?' · focus: '+previous.weakChapters:'')):'Timed recent-paper practice + self-analysis';
+   addSession(date,testsToday[0]?.subject||previous?.subject||data.weakSubject,recentTitle,3,'Recent test',{testId:testsToday[0]?.id||previous?.id||null});
+   const upcomingTitle=next?'Prepare for '+next.title+' · '+next.subject:'Timed questions for your next assessment';
+   addSession(date,next?.subject||data.weakSubject,upcomingTitle,1,'Upcoming test',{testId:next?.id||null});
+   addSession(date,lawSubject,'Law writing practice · structure, provisions and conclusion',1,'Law writing practice');
+   const flexible=hours-5;
+   const backlogHours=backlog.length?Math.max(0.5,Math.round(flexible*0.5*2)/2):0;
+   const weakHours=flexible-backlogHours;
+   if(backlogHours>0){
+    const carry=backlog.slice(0,3).map(t=>t.title).join(', ');
+    addSession(date,backlog[0]?.subject||data.weakSubject,carry?'Clear pending: '+carry:'Backlog buffer · revise unfinished work',backlogHours,'Backlog',{backlogTaskIds:backlog.slice(0,3).map(t=>t.id)});
    }
-   if(remaining>1){
-    addSession(date,data.weakSubject,'Backlog: clear unfinished chapters and pending questions',1,'Backlog');
-    remaining-=1;
-   }
-   if(remaining>0){
-    const weakTopics=(data.syllabus?.[data.weakSubject]||[]).filter(ch=>!ch.done);
-    const focus=weakTopics.length?weakTopics[i%weakTopics.length].title:'concepts, question practice and revision';
-    addSession(date,data.weakSubject,'Weak subject: '+focus,remaining,'Weak subject');
+   if(weakHours>0){
+    const weakChapters=(data.syllabus?.[data.weakSubject]||[]).filter(ch=>!ch.done);
+    const chapter=weakChapters.length?weakChapters[i%weakChapters.length].title:'core concepts, exam questions and revision';
+    addSession(date,data.weakSubject,'Weak subject deep work · '+chapter,weakHours,'Weak subject');
    }
   }
-  update({tasks,generated:true});setTab('My Timetable');
+  const history=data.tasks.filter(t=>t.date<today&&t.done);
+  update({tasks:[...history,...tasks],generated:true});setTab('My Timetable');
  }
  function saveTest(e){e.preventDefault();if(!form.title||!form.date)return;update({tests:[...data.tests,{...form,id:crypto.randomUUID(),marks:Number(form.marks)||100}]});setShowForm(false);setForm(f=>({...f,title:'',chapters:''}))}
  function deleteTest(id){const old=data.tests.find(x=>x.id===id);update({tests:data.tests.filter(t=>t.id!==id),tasks:data.tasks.filter(t=>!(t.title.startsWith('Test:')&&t.date===old?.date))})}
@@ -110,7 +106,7 @@ function App(){
      <div className="two-col"><section className="panel"><div className="panel-head"><div><h2>Quick setup</h2><p>Personalise your study plan.</p></div><span className="step-tag">PROFILE</span></div>
       <div className="form-grid"><Field label="Course"><select value={data.course} onChange={e=>update({course:e.target.value,weakSubject:SUBJECTS[e.target.value][0],tasks:[],generated:false})}><option>Foundation</option><option>Intermediate</option></select></Field>
        <Field label="Target exam date"><input type="date" value={data.examDate} onChange={e=>update({examDate:e.target.value})}/></Field>
-       <Field label={`Daily study hours · ${data.dailyHours}h`}><input type="range" min="2" max="14" value={data.dailyHours} onChange={e=>update({dailyHours:+e.target.value})}/></Field>
+       <Field label={`Daily study hours · ${data.dailyHours}h`}><input type="range" min="6" max="14" value={Math.max(6,data.dailyHours)} onChange={e=>update({dailyHours:Math.max(6,+e.target.value)})}/></Field>
        <Field label="Subject needing most attention"><select value={data.weakSubject} onChange={e=>update({weakSubject:e.target.value})}>{subjects.map(s=><option key={s}>{s}</option>)}</select></Field></div>
        <button className="primary" onClick={generate}><Sparkles size={17}/> Generate my timetable</button>
      </section>
@@ -121,7 +117,7 @@ function App(){
      <section className="panel"><div className="panel-head"><div><h2>Today's focus</h2><p>{dateLabel(todayISO())} · Your planned sessions</p></div><button className="text-btn" onClick={()=>setTab('My Timetable')}>Open timetable →</button></div>
       {todayTasks.length?todayTasks.map(t=><Task key={t.id} task={t} toggle={toggleTask}/>):<Empty text="Your day is open. Generate a timetable to see your study sessions here."/>}
      </section></>}
-    {tab==='My Timetable'&&<><PageTitle title="My timetable" desc="Your daily study plan, generated around your available hours and test dates." action={<button className="primary" onClick={generate}><Sparkles size={16}/> Regenerate plan</button>}/>{!data.generated?<Empty text="Your timetable hasn't been generated yet. Set up your profile on Overview and generate your plan."/>:<>{[...new Set(data.tasks.map(t=>t.date))].slice(0,30).map(day=><section className="panel day-panel" key={day}><div className="day-heading"><div><b>{new Date(day+'T12:00:00').toLocaleDateString('en-IN',{weekday:'long'})}</b><small>{dateLabel(day)}</small></div><span>{data.tasks.filter(t=>t.date===day&&t.done).length}/{data.tasks.filter(t=>t.date===day).length} done</span></div>{data.tasks.filter(t=>t.date===day).map(t=><Task key={t.id} task={t} toggle={toggleTask}/>)}</section>)}</>}</>}
+    {tab==='My Timetable'&&<><PageTitle title="My timetable" desc="Your CA Edge plan adapts around test performance, upcoming exams, law writing and unfinished work." action={<button className="primary" onClick={generate}><Sparkles size={16}/> Regenerate plan</button>}/>{!data.generated?<Empty text="Your timetable hasn't been generated yet. Set up your profile on Overview and generate your plan."/>:<><section className="edge-engine"><div className="edge-engine-head"><span className="edge-kicker">CA EDGE · ADAPTIVE STUDY ENGINE</span><span className="edge-hours">{Math.max(6,data.dailyHours)} hrs / day</span></div><h2>Study with a reason, not just a routine.</h2><p>Your daily plan protects 3 hours for recent-test analysis, 1 hour for the next test, 1 hour for law answer writing, then uses the rest for backlog and your weakest subject.</p><div className="edge-blocks"><span><b>3h</b> Recent test</span><span><b>1h</b> Upcoming test</span><span><b>1h</b> Law writing</span><span><b>{Math.max(1,Math.max(6,data.dailyHours)-5)}h</b> Recovery work</span></div></section>{[...new Set(data.tasks.map(t=>t.date))].slice(0,30).map(day=><section className="panel day-panel" key={day}><div className="day-heading"><div><b>{new Date(day+'T12:00:00').toLocaleDateString('en-IN',{weekday:'long'})}</b><small>{dateLabel(day)}</small></div><span>{data.tasks.filter(t=>t.date===day&&t.done).length}/{data.tasks.filter(t=>t.date===day).length} done</span></div>{data.tasks.filter(t=>t.date===day).map(t=><Task key={t.id} task={t} toggle={toggleTask}/>)}</section>)}</>}</>}
     {tab==='Syllabus Tracker'&&<><PageTitle title="Syllabus tracker" desc="Add chapters from your applicable ICAI syllabus and track your completion subject by subject."/><div className="syllabus-note">Use chapter names from the ICAI syllabus applicable to your course and exam attempt. Your tracker is saved in this browser.</div><div className="syllabus-grid">{subjects.map(subject=>{const chapters=data.syllabus?.[subject]||[],completed=chapters.filter(ch=>ch.done).length,progress=chapters.length?Math.round(completed/chapters.length*100):0;return <section className="panel syllabus-panel" key={subject}><div className="syllabus-head"><div><h2>{subject}</h2><small>{completed} of {chapters.length} chapters completed</small></div><b>{progress}%</b></div><div className="progress-track"><div style={{width:progress+'%'}}/></div>{chapters.map(ch=><div className="chapter-row" key={ch.id}><button className={'check '+(ch.done?'checked':'')} onClick={()=>toggleChapter(subject,ch.id)}><CheckCircle2 size={18}/></button><span className={ch.done?'chapter-done':''}>{ch.title}</span><button className="icon-btn danger" title="Delete chapter" onClick={()=>deleteChapter(subject,ch.id)}><Trash2 size={15}/></button></div>)}{!chapters.length&&<p className="muted">No chapters added yet.</p>}<form className="chapter-add" onSubmit={e=>{e.preventDefault();const input=e.currentTarget.elements.chapter;addChapter(subject,input.value);input.value=''}}><input name="chapter" placeholder="Add chapter or topic..." aria-label={'Add chapter for '+subject}/><button className="secondary" type="submit"><Plus size={15}/> Add</button></form></section>})}</div></>}
     {tab==='Test Schedule'&&<><PageTitle title="Test schedule" desc="Bring coaching tests, self-assessments and mock exams into one calendar." action={<button className="primary" onClick={()=>setShowForm(true)}><Plus size={17}/> Add test</button>}/>
       <div className="import-bar"><div><b>Import a test series</b><small>Upload a CSV with title, subject, date, time, type, chapters, marks columns.</small></div><label className="secondary upload"><Upload size={16}/> Import CSV<input type="file" accept=".csv,text/csv" onChange={importCSV} hidden/></label><button className="secondary" onClick={exportCSV}><Download size={16}/> Export</button></div>
