@@ -1,0 +1,78 @@
+import React, {useEffect, useState} from 'react';
+import {CalendarDays, ChartNoAxesCombined, CheckCircle2, Clock3, GraduationCap, Plus, Upload, Trash2, Download, LayoutDashboard, ClipboardList, Sparkles, Menu, X} from 'lucide-react';
+
+const SUBJECTS = {
+  Foundation: ['Accounting','Business Laws','Quantitative Aptitude','Business Economics'],
+  Intermediate: ['Advanced Accounting','Corporate and Other Laws','Taxation','Cost and Management Accounting','Auditing','Financial Management and Strategic Management']
+};
+const todayISO = () => new Date().toISOString().slice(0,10);
+const initial = {course:'Foundation', examDate:'', dailyHours:6, weakSubject:'Accounting', tests:[], tasks:[], generated:false};
+function readState(){try{return {...initial,...JSON.parse(localStorage.getItem('caph-state')||'{}')}}catch{return initial}}
+function addDays(date,n){const d=new Date(date+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)}
+function App(){
+ const [data,setData]=useState(readState),[tab,setTab]=useState('Overview'),[showForm,setShowForm]=useState(false),[mobile,setMobile]=useState(false);
+ const [form,setForm]=useState({title:'',subject:'Accounting',date:addDays(todayISO(),3),time:'10:00',type:'Coaching test',chapters:'',marks:100});
+ const subjects=SUBJECTS[data.course];
+ useEffect(()=>{localStorage.setItem('caph-state',JSON.stringify(data))},[data]);
+ useEffect(()=>{if(!subjects.includes(data.weakSubject))setData(d=>({...d,weakSubject:subjects[0]}))},[data.course]);
+ const update=patch=>setData(d=>({...d,...patch}));
+ const upcoming=[...data.tests].filter(t=>t.date>=todayISO()).sort((a,b)=>a.date.localeCompare(b.date));
+ const done=data.tasks.filter(t=>t.done).length,pct=data.tasks.length?Math.round(done/data.tasks.length*100):0;
+ function generate(){
+  const days=Math.max(7,Math.min(120,Math.ceil((new Date((data.examDate||addDays(todayISO(),60))+'T12:00:00')-new Date(todayISO()+'T12:00:00'))/86400000)));
+  const tasks=[];
+  for(let i=0;i<Math.min(days,30);i++){const date=addDays(todayISO(),i),test=data.tests.find(t=>t.date===date);
+   if(test){tasks.push({id:crypto.randomUUID(),date,subject:test.subject,title:`Test: ${test.title}`,duration:Math.min(2,data.dailyHours),kind:'Test preparation',done:false});continue}
+   const order=[data.weakSubject,...subjects.filter(s=>s!==data.weakSubject)],count=Math.max(2,Math.min(4,Math.floor(data.dailyHours/2)));
+   for(let j=0;j<count;j++)tasks.push({id:crypto.randomUUID(),date,subject:order[(i+j)%order.length],title:['Concept learning','Question practice','Revision','MCQ practice'][j],duration:Math.max(1,Math.floor(data.dailyHours/count)),kind:'Study',done:false});
+  }
+  update({tasks,generated:true});setTab('My Timetable');
+ }
+ function saveTest(e){e.preventDefault();if(!form.title||!form.date)return;update({tests:[...data.tests,{...form,id:crypto.randomUUID(),marks:Number(form.marks)||100}]});setShowForm(false);setForm(f=>({...f,title:'',chapters:''}))}
+ function deleteTest(id){const old=data.tests.find(x=>x.id===id);update({tests:data.tests.filter(t=>t.id!==id),tasks:data.tasks.filter(t=>!(t.title.startsWith('Test:')&&t.date===old?.date))})}
+ function toggleTask(id){update({tasks:data.tasks.map(t=>t.id===id?{...t,done:!t.done}:t)})}
+ function importCSV(e){const file=e.target.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{const lines=String(reader.result).split(/\r?\n/).filter(Boolean);const rows=lines.slice(1).map(line=>{const [title,subject,date,time,type,chapters,marks]=line.split(',').map(x=>x.trim());return{id:crypto.randomUUID(),title,subject,date,time:time||'10:00',type:type||'Coaching test',chapters:chapters||'',marks:Number(marks)||100}}).filter(t=>t.title&&t.date&&subjects.includes(t.subject));update({tests:[...data.tests,...rows]});e.target.value='';alert(`Imported ${rows.length} test(s). Check dates and subjects.`)};reader.readAsText(file)}
+ function exportCSV(){const rows=[['title','subject','date','time','type','chapters','marks'],...data.tests.map(t=>[t.title,t.subject,t.date,t.time,t.type,t.chapters,t.marks])];const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='ca-prep-hub-tests.csv';a.click();URL.revokeObjectURL(a.href)}
+ const nav=[['Overview',LayoutDashboard],['My Timetable',CalendarDays],['Test Schedule',ClipboardList],['My Progress',ChartNoAxesCombined]];
+ const dateLabel=s=>new Date(s+'T12:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+ const todayTasks=data.tasks.filter(t=>t.date===todayISO());
+ return <div className="app">
+  <aside className={`sidebar ${mobile?'open':''}`}><div className="brand"><div className="brand-icon"><GraduationCap size={22}/></div><div><b>CA Prep Hub</b><small>STUDY SMARTER</small></div><button className="mobile-close" onClick={()=>setMobile(false)}><X/></button></div>
+   <div className="side-label">WORKSPACE</div>{nav.map(([name,Icon])=><button key={name} className={`nav-item ${tab===name?'active':''}`} onClick={()=>{setTab(name);setMobile(false)}}><Icon size={18}/>{name}</button>)}
+   <div className="side-bottom"><div className="mini-avatar">CA</div><div><b>My study space</b><small>Saved on this device</small></div></div>
+  </aside>
+  <main className="main"><header><button className="menu-btn" onClick={()=>setMobile(true)}><Menu/></button><div className="crumb">CA Prep Hub <span>/</span> {tab}</div><div className="header-right"><span className="local-pill"><span/> Saved locally</span></div></header>
+   <div className="content">
+    {tab==='Overview'&&<><div className="welcome"><div><div className="eyebrow"><Sparkles size={14}/> YOUR PERSONAL STUDY COMPANION</div><h1>Make every study session count.</h1><p>Plan your CA preparation, manage tests and stay on track — one day at a time.</p></div><div className="welcome-art"><GraduationCap size={66}/></div></div>
+     <div className="stats"><Stat icon={CalendarDays} label="Planned study tasks" value={data.tasks.length}/><Stat icon={CheckCircle2} label="Tasks completed" value={done}/><Stat icon={ClipboardList} label="Upcoming tests" value={upcoming.length}/><Stat icon={ChartNoAxesCombined} label="Overall progress" value={`${pct}%`}/></div>
+     <div className="two-col"><section className="panel"><div className="panel-head"><div><h2>Quick setup</h2><p>Personalise your study plan.</p></div><span className="step-tag">PROFILE</span></div>
+      <div className="form-grid"><Field label="Course"><select value={data.course} onChange={e=>update({course:e.target.value,weakSubject:SUBJECTS[e.target.value][0],tasks:[],generated:false})}><option>Foundation</option><option>Intermediate</option></select></Field>
+       <Field label="Target exam date"><input type="date" value={data.examDate} onChange={e=>update({examDate:e.target.value})}/></Field>
+       <Field label={`Daily study hours · ${data.dailyHours}h`}><input type="range" min="2" max="14" value={data.dailyHours} onChange={e=>update({dailyHours:+e.target.value})}/></Field>
+       <Field label="Subject needing most attention"><select value={data.weakSubject} onChange={e=>update({weakSubject:e.target.value})}>{subjects.map(s=><option key={s}>{s}</option>)}</select></Field></div>
+       <button className="primary" onClick={generate}><Sparkles size={17}/> Generate my timetable</button>
+     </section>
+     <section className="panel"><div className="panel-head"><div><h2>Upcoming tests</h2><p>Your next scheduled assessments.</p></div><button className="text-btn" onClick={()=>setTab('Test Schedule')}>View all →</button></div>
+      {upcoming.slice(0,4).length?upcoming.slice(0,4).map(t=><div className="test-row" key={t.id}><div className="date-box"><b>{new Date(t.date+'T12:00:00').getDate()}</b><small>{new Date(t.date+'T12:00:00').toLocaleDateString('en-IN',{month:'short'})}</small></div><div className="grow"><b>{t.title}</b><small>{t.subject} · {t.type}</small></div><span className="status">Upcoming</span></div>):<Empty text="No tests added yet. Add your coaching or mock test schedule."/>}
+      <button className="secondary full" onClick={()=>{setTab('Test Schedule');setShowForm(true)}}><Plus size={16}/> Add a test</button>
+     </section></div>
+     <section className="panel"><div className="panel-head"><div><h2>Today's focus</h2><p>{dateLabel(todayISO())} · Your planned sessions</p></div><button className="text-btn" onClick={()=>setTab('My Timetable')}>Open timetable →</button></div>
+      {todayTasks.length?todayTasks.map(t=><Task key={t.id} task={t} toggle={toggleTask}/>):<Empty text="Your day is open. Generate a timetable to see your study sessions here."/>}
+     </section></>}
+    {tab==='My Timetable'&&<><PageTitle title="My timetable" desc="Your daily study plan, generated around your available hours and test dates." action={<button className="primary" onClick={generate}><Sparkles size={16}/> Regenerate plan</button>}/>{!data.generated?<Empty text="Your timetable hasn't been generated yet. Set up your profile on Overview and generate your plan."/>:<>{[...new Set(data.tasks.map(t=>t.date))].slice(0,14).map(day=><section className="panel day-panel" key={day}><div className="day-heading"><div><b>{new Date(day+'T12:00:00').toLocaleDateString('en-IN',{weekday:'long'})}</b><small>{dateLabel(day)}</small></div><span>{data.tasks.filter(t=>t.date===day&&t.done).length}/{data.tasks.filter(t=>t.date===day).length} done</span></div>{data.tasks.filter(t=>t.date===day).map(t=><Task key={t.id} task={t} toggle={toggleTask}/>)}</section>)}</>}</>}
+    {tab==='Test Schedule'&&<><PageTitle title="Test schedule" desc="Bring coaching tests, self-assessments and mock exams into one calendar." action={<button className="primary" onClick={()=>setShowForm(true)}><Plus size={17}/> Add test</button>}/>
+      <div className="import-bar"><div><b>Import a test series</b><small>Upload a CSV with title, subject, date, time, type, chapters, marks columns.</small></div><label className="secondary upload"><Upload size={16}/> Import CSV<input type="file" accept=".csv,text/csv" onChange={importCSV} hidden/></label><button className="secondary" onClick={exportCSV}><Download size={16}/> Export</button></div>
+      <section className="panel"><div className="panel-head"><div><h2>All tests</h2><p>{data.tests.length} test(s) in your schedule</p></div></div>{[...data.tests].sort((a,b)=>a.date.localeCompare(b.date)).map(t=><div className="test-row" key={t.id}><div className="date-box"><b>{new Date(t.date+'T12:00:00').getDate()}</b><small>{new Date(t.date+'T12:00:00').toLocaleDateString('en-IN',{month:'short'})}</small></div><div className="grow"><b>{t.title}</b><small>{t.subject} · {t.type} · {t.time}</small>{t.chapters&&<small>Coverage: {t.chapters}</small>}</div><span className="marks">{t.marks} marks</span><button className="icon-btn danger" title="Delete test" onClick={()=>deleteTest(t.id)}><Trash2 size={17}/></button></div>)}{!data.tests.length&&<Empty text="No tests yet. Add one manually or import your coaching institute's CSV schedule."/>}</section>
+      {showForm&&<div className="modal-backdrop" onClick={()=>setShowForm(false)}><form className="modal" onSubmit={saveTest} onClick={e=>e.stopPropagation()}><div className="panel-head"><div><h2>Add a test</h2><p>Enter the details of your assessment.</p></div><button type="button" className="icon-btn" onClick={()=>setShowForm(false)}><X/></button></div><div className="form-grid"><Field label="Test name"><input required value={form.title} onChange={e=>setForm({...form,title:e.target.value})} placeholder="e.g. Chapter 1–4 test"/></Field><Field label="Subject"><select value={form.subject} onChange={e=>setForm({...form,subject:e.target.value})}>{subjects.map(s=><option key={s}>{s}</option>)}</select></Field><Field label="Test date"><input required type="date" value={form.date} onChange={e=>setForm({...form,date:e.target.value})}/></Field><Field label="Test time"><input type="time" value={form.time} onChange={e=>setForm({...form,time:e.target.value})}/></Field><Field label="Test type"><select value={form.type} onChange={e=>setForm({...form,type:e.target.value})}>{['Coaching test','Self-study test','ICAI mock test','Full mock examination','Other'].map(x=><option key={x}>{x}</option>)}</select></Field><Field label="Maximum marks"><input type="number" min="1" value={form.marks} onChange={e=>setForm({...form,marks:e.target.value})}/></Field><Field label="Chapters / syllabus covered" wide><input value={form.chapters} onChange={e=>setForm({...form,chapters:e.target.value})} placeholder="e.g. Chapters 1, 2 and 3"/></Field></div><div className="modal-actions"><button type="button" className="secondary" onClick={()=>setShowForm(false)}>Cancel</button><button className="primary" type="submit">Save test</button></div></form></div>}
+     </>}
+    {tab==='My Progress'&&<><PageTitle title="My progress" desc="A simple snapshot of your preparation and consistency."/><div className="stats"><Stat icon={CheckCircle2} label="Completed tasks" value={done}/><Stat icon={Clock3} label="Remaining tasks" value={data.tasks.length-done}/><Stat icon={ClipboardList} label="Tests scheduled" value={data.tests.length}/><Stat icon={ChartNoAxesCombined} label="Completion" value={`${pct}%`}/></div><section className="panel"><h2>Study completion</h2><div className="progress-track"><div style={{width:pct+'%'}}/></div><p className="muted">{pct}% of generated study sessions completed.</p><h2 className="subhead">Your test schedule</h2>{data.tests.length?data.tests.map(t=><div className="test-row" key={t.id}><div className="grow"><b>{t.subject}</b><small>{t.title} · {dateLabel(t.date)}</small></div><span className="status">{t.type}</span></div>):<Empty text="Add tests to start building your assessment history."/>}</section></>}
+   </div>
+   <footer>CA Prep Hub <span>·</span> Your preparation data stays in this browser for now.</footer>
+  </main>
+ </div>
+}
+function Stat({icon:Icon,label,value}){return <div className="stat"><div className="stat-icon"><Icon size={19}/></div><div><small>{label}</small><b>{value}</b></div></div>}
+function Field({label,children,wide}){return <label className={`field ${wide?'wide':''}`}><span>{label}</span>{children}</label>}
+function PageTitle({title,desc,action}){return <div className="page-title"><div><div className="eyebrow">YOUR WORKSPACE</div><h1>{title}</h1><p>{desc}</p></div>{action}</div>}
+function Empty({text}){return <div className="empty"><CalendarDays size={25}/><p>{text}</p></div>}
+function Task({task,toggle}){return <div className={`task-row ${task.done?'completed':''}`}><button className={`check ${task.done?'checked':''}`} onClick={()=>toggle(task.id)}><CheckCircle2 size={18}/></button><div className="grow"><b>{task.title}</b><small>{task.subject} · {task.kind}</small></div><span className="duration">{task.duration}h</span></div>}
