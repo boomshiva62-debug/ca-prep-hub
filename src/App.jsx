@@ -15,13 +15,13 @@ function App(){
  const [resultTestId,setResultTestId]=useState(null),[resultForm,setResultForm]=useState({score:'',weakChapters:'',notes:''});
  const subjects=SUBJECTS[data.course];
  useEffect(()=>{localStorage.setItem('caph-state',JSON.stringify(data))},[data]);
- useEffect(()=>{if(!subjects.includes(data.weakSubject))setData(d=>({...d,weakSubject:subjects[0]}))},[data.course]);
+ useEffect(()=>{if(!subjects.includes(data.weakSubject))setData(d=>({...d,weakSubject:subjects[0]}));if(!subjects.includes(form.subject))setForm(f=>({...f,subject:subjects[0]}))},[data.course]);
  const update=patch=>setData(d=>({...d,...patch}));
  const upcoming=[...data.tests].filter(t=>t.date>=todayISO()).sort((a,b)=>a.date.localeCompare(b.date));
  const done=data.tasks.filter(t=>t.done).length,pct=data.tasks.length?Math.round(done/data.tasks.length*100):0;
  function generate(){
   const target=data.examDate||addDays(todayISO(),60);
-  const days=Math.max(7,Math.min(120,Math.ceil((new Date(target+'T12:00:00')-new Date(todayISO()+'T12:00:00'))/86400000)));
+  const days=Math.max(1,Math.min(120,Math.ceil((new Date(target+'T12:00:00')-new Date(todayISO()+'T12:00:00'))/86400000)));
   const planDays=Math.min(days,30),tasks=[];
   const sessionTitles=['Concept learning','Question practice','Revision','MCQ practice'];
   const makeSessions=(date,subject,titleList,hours,kind)=>{
