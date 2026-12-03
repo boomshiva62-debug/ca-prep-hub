@@ -1,0 +1,56 @@
+# CA Prep Hub
+
+A student-first planner for CA Foundation and CA Intermediate preparation.
+
+## Current MVP features
+- Course-specific subject selection
+- Study profile (exam date, daily hours, weakest subject)
+- Generate a starter 30-day study timetable
+- Add, view and delete coaching, self-study and mock tests
+- Import/export test schedules as CSV
+- Mark study tasks complete
+- Progress dashboard
+- Browser-local persistence using LocalStorage
+
+## Run locally
+1. Install Node.js (LTS).
+2. Download/clone this repository.
+3. In the project folder run:
+
+   ```bash
+   npm install
+   npm run dev
+   ```
+
+4. Open the local URL printed by Vite.
+
+## CSV import format
+Use a header row with these columns:
+
+```csv
+title,subject,date,time,type,chapters,marks
+Chapter test 1,Accounting,2026-12-12,10:00,Coaching test,Chapters 1-4,100
+```
+
+Dates must use `YYYY-MM-DD`. Subject names must match the selected course. Import is intentionally simple in this MVP; avoid commas inside individual fields.
+
+## Deploy
+- Push the project to GitHub.
+- Import the repository into Vercel, or use GitHub Pages with a suitable Vite deployment workflow.
+- Build command: `npm run build`
+- Output directory: `dist`
+
+## Important notes
+- This is an early MVP, not an official ICAI product.
+- The timetable generator is a simple starter heuristic. It should be validated and improved with student feedback before relying on it for exam planning.
+- Data is stored only in the current browser. Clearing browser storage will remove it. No account sync or cloud backup is included yet.
+- Keep syllabus and subject structures updated against the applicable ICAI scheme and exam attempt.
+- Only add material you own or are permitted to redistribute. Prefer links to official ICAI resources for copyrighted content.
+
+## Planned next
+- Better scheduling constraints and weekly rest days
+- Test-preparation buffers and post-test analysis
+- CSV parser that supports quoted commas and Excel templates
+- Record test marks and analyse weak chapters
+- PDF timetable export, reminders and optional cloud sync
+- Automated tests for scheduling and import logic
