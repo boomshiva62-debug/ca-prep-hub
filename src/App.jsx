@@ -115,3 +115,5 @@ function Field({label,children,wide}){return <label className={`field ${wide?'wi
 function PageTitle({title,desc,action}){return <div className="page-title"><div><div className="eyebrow">YOUR WORKSPACE</div><h1>{title}</h1><p>{desc}</p></div>{action}</div>}
 function Empty({text}){return <div className="empty"><CalendarDays size={25}/><p>{text}</p></div>}
 function Task({task,toggle}){return <div className={`task-row ${task.done?'completed':''}`}><button className={`check ${task.done?'checked':''}`} onClick={()=>toggle(task.id)}><CheckCircle2 size={18}/></button><div className="grow"><b>{task.title}</b><small>{task.subject} · {task.kind}</small></div><span className="duration">{task.duration}h</span></div>}
+
+export default App;
