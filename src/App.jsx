@@ -38,11 +38,11 @@ function App(){
    addSession(date,next?.subject||data.weakSubject,upcomingTitle,1,'Upcoming test',{testId:next?.id||null});
    addSession(date,lawSubject,'Law writing practice · structure, provisions and conclusion',1,'Law writing practice');
    const flexible=hours-5;
-   const backlogHours=backlog.length?Math.max(0.5,Math.round(flexible*0.5*2)/2):0;
+   const backlogHours=Math.max(0.5,Math.round(flexible*0.5*2)/2);
    const weakHours=flexible-backlogHours;
    if(backlogHours>0){
     const carry=backlog.slice(0,3).map(t=>t.title).join(', ');
-    addSession(date,backlog[0]?.subject||data.weakSubject,carry?'Clear pending: '+carry:'Backlog buffer · revise unfinished work',backlogHours,'Backlog',{backlogTaskIds:backlog.slice(0,3).map(t=>t.id)});
+    addSession(date,backlog[0]?.subject||data.weakSubject,carry?'Clear pending: '+carry:'Backlog prevention · finish pending questions before they pile up',backlogHours,'Backlog',{backlogTaskIds:backlog.slice(0,3).map(t=>t.id)});
    }
    if(weakHours>0){
     const weakChapters=(data.syllabus?.[data.weakSubject]||[]).filter(ch=>!ch.done);
@@ -95,13 +95,13 @@ function App(){
  const dateLabel=s=>new Date(s+'T12:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
  const todayTasks=data.tasks.filter(t=>t.date===todayISO());
  return <div className="app">
-  <aside className={`sidebar ${mobile?'open':''}`}><div className="brand"><div className="brand-icon"><GraduationCap size={22}/></div><div><b>CA Prep Hub</b><small>STUDY SMARTER</small></div><button className="mobile-close" onClick={()=>setMobile(false)}><X/></button></div>
+  <aside className={`sidebar ${mobile?'open':''}`}><div className="brand"><div className="brand-icon"><GraduationCap size={22}/></div><div><b>CA Prep Hub</b><small>CA EDGE · STUDY SMARTER</small></div><button className="mobile-close" onClick={()=>setMobile(false)}><X/></button></div>
    <div className="side-label">WORKSPACE</div>{nav.map(([name,Icon])=><button key={name} className={`nav-item ${tab===name?'active':''}`} onClick={()=>{setTab(name);setMobile(false)}}><Icon size={18}/>{name}</button>)}
    <div className="side-bottom"><div className="mini-avatar">CA</div><div><b>My study space</b><small>Saved on this device</small></div></div>
   </aside>
   <main className="main"><header><button className="menu-btn" onClick={()=>setMobile(true)}><Menu/></button><div className="crumb">CA Prep Hub <span>/</span> {tab}</div><div className="header-right"><span className="local-pill"><span/> Saved locally</span></div></header>
    <div className="content">
-    {tab==='Overview'&&<><div className="welcome"><div><div className="eyebrow"><Sparkles size={14}/> YOUR PERSONAL STUDY COMPANION</div><h1>Make every study session count.</h1><p>Plan your CA preparation, manage tests and stay on track — one day at a time.</p></div><div className="welcome-art"><GraduationCap size={66}/></div></div>
+    {tab==='Overview'&&<><div className="welcome"><div><div className="eyebrow"><Sparkles size={14}/> YOUR PERSONAL STUDY COMPANION</div><h1>Prepare smarter. Recover faster. Score better.</h1><p>Your CA Edge plan turns test mistakes, law-writing practice and unfinished chapters into a daily action plan.</p></div><div className="welcome-art"><GraduationCap size={66}/></div></div>
      <div className="stats"><Stat icon={CalendarDays} label="Planned study tasks" value={data.tasks.length}/><Stat icon={CheckCircle2} label="Tasks completed" value={done}/><Stat icon={ClipboardList} label="Upcoming tests" value={upcoming.length}/><Stat icon={ChartNoAxesCombined} label="Overall progress" value={`${pct}%`}/></div>
      <div className="two-col"><section className="panel"><div className="panel-head"><div><h2>Quick setup</h2><p>Personalise your study plan.</p></div><span className="step-tag">PROFILE</span></div>
       <div className="form-grid"><Field label="Course"><select value={data.course} onChange={e=>update({course:e.target.value,weakSubject:SUBJECTS[e.target.value][0],tasks:[],generated:false})}><option>Foundation</option><option>Intermediate</option></select></Field>
