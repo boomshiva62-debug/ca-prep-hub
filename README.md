@@ -5,7 +5,9 @@ A student-first planner for CA Foundation and CA Intermediate preparation.
 ## Current MVP features
 - Course-specific subject selection
 - Study profile (exam date, daily hours, weakest subject)
-- Generate a rolling study timetable up to 30 days ahead\n- Schedule weekly revision and progress-review sessions\n- Add preparation buffers before scheduled tests
+- Generate a rolling study timetable up to 30 days ahead
+- Schedule weekly revision and progress-review sessions
+- Add preparation buffers before scheduled tests
 - Add, view and delete coaching, self-study and mock tests
 - Record test scores, weak chapters and post-test reflections
 - View average test performance and revision priorities
